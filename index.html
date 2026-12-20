@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIRPLANE MAP: DR. DOOM DOOMSDAY FLIGHT CHALLENGE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --neon-green: #00ffa6;
+      --neon-cyan: #00e5ff;
+      --neon-pink: #ff2a85;
+      --neon-purple: #a855f7;
+      --doom-green: #22c55e;
+      --doom-red: #ff1e42;
+      --bg-deep: #020810;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: radial-gradient(circle at 20% 20%, #041d29 0%, #020810 55%, #06020f 100%);
+      color: #e6fff9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .font-orbitron { font-family: 'Orbitron', 'Inter', sans-serif; }
+
+    /* Smooth 2-to-5 second neon glow transitions */
+    @keyframes rainbowBorderShift {
+      0% { border-color: #00ffa6; box-shadow: 0 0 18px rgba(0,255,166,0.45), inset 0 0 12px rgba(0,255,166,0.15); }
+      25% { border-color: #00e5ff; box-shadow: 0 0 22px rgba(0,229,255,0.5), inset 0 0 14px rgba(0,229,255,0.18); }
+      50% { border-color: #a855f7; box-shadow: 0 0 22px rgba(168,85,247,0.48), inset 0 0 14px rgba(168,85,247,0.18); }
+      75% { border-color: #ff2a85; box-shadow: 0 0 22px rgba(255,42,133,0.48), inset 0 0 14px rgba(255,42,133,0.18); }
+      100% { border-color: #00ffa6; box-shadow: 0 0 18px rgba(0,255,166,0.45), inset 0 0 12px rgba(0,255,166,0.15); }
+    }
+
+    @keyframes rainbowText {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .neon-card {
+      background: rgba(3, 18, 28, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(0, 255, 166, 0.45);
+      transition: all 0.4s ease;
+      animation: rainbowBorderShift 4.5s ease-in-out infinite;
+    }
+
+    .neon-panel {
+      background: rgba(2, 14, 24, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 229, 255, 0.38);
+      box-shadow: 0 0 24px rgba(0, 229, 255, 0.16);
+      transition: box-shadow 2.2s ease, border-color 2.2s ease, transform 0.25s ease;
+    }
+
+    .neon-panel:hover {
+      border-color: rgba(0, 255, 166, 0.75);
+      box-shadow: 0 0 32px rgba(0, 255, 166, 0.28);
+    }
+
+    .rainbow-title {
+      background: linear-gradient(90deg, #00ffa6, #00e5ff, #60a5fa, #c084fc, #ff2a85, #00ffa6);
+      background-size: 300% 300%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: rainbowText 5s ease infinite;
+    }
+
+    .btn-neon {
+      background: linear-gradient(135deg, rgba(0,255,166,0.22), rgba(0,229,255,0.25));
+      border: 1px solid rgba(0, 255, 166, 0.7);
+      box-shadow: 0 0 14px rgba(0, 255, 166, 0.35);
+      transition: all 0.22s ease;
+    }
+    .btn-neon:hover {
+      transform: translateY(-2px) scale(1.02);
+      background: linear-gradient(135deg, rgba(0,255,166,0.38), rgba(0,229,255,0.42));
+      box-shadow: 0 0 26px rgba(0, 229, 255, 0.65);
+    }
+    .btn-neon:active { transform: scale(0.97); }
+
+    .btn-doom {
+      background: linear-gradient(135deg, rgba(255,30,66,0.25), rgba(168,85,247,0.28));
+      border: 1px solid rgba(255, 30, 66, 0.75);
+      box-shadow: 0 0 16px rgba(255, 30, 66, 0.35);
+      transition: all 0.22s ease;
+    }
+    .btn-doom:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 26px rgba(255, 30, 66, 0.7);
+    }
+
+    /* Background canvases */
+    #three-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 45;
+      pointer-events: none;
+    }
+
+    /* 4DX Flash Overlays */
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 44;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .flash-green {
+      background: radial-gradient(circle, rgba(0,255,166,0.12) 0%, rgba(0,255,166,0.52) 100%);
+      opacity: 1 !important;
+    }
+    .flash-red {
+      background: radial-gradient(circle, rgba(255,30,66,0.15) 0%, rgba(255,0,40,0.68) 100%);
+      opacity: 1 !important;
+    }
+
+    /* 4DX Screen Shake */
+    @keyframes screenShake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-10px, 8px) rotate(-1deg); }
+      30% { transform: translate(11px, -7px) rotate(1.1deg); }
+      45% { transform: translate(-9px, -6px) rotate(-0.8deg); }
+      60% { transform: translate(8px, 9px) rotate(0.9deg); }
+      75% { transform: translate(-6px, 4px) rotate(-0.5deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+    .shake-4dx {
+      animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* Speedlines for correct boarding */
+    #speedlines {
+      position: fixed;
+      inset: 0;
+      z-index: 43;
+      pointer-events: none;
+      opacity: 0;
+      background: repeating-conic-gradient(from 0deg, transparent 0deg 6deg, rgba(0,255,200,0.18) 6.5deg 7deg);
+      transition: opacity 0.25s ease;
+    }
+    .speedlines-on {
+      opacity: 1 !important;
+      animation: spinLines 0.55s linear infinite;
+    }
+    @keyframes spinLines {
+      from { transform: scale(1) rotate(0deg); }
+      to { transform: scale(1.18) rotate(18deg); }
+    }
+
+    /* VR Mode subtle stereoscopic lens divider */
+    body.vr-active::after {
+      content: '';
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: linear-gradient(to bottom, transparent, rgba(0,229,255,0.7), transparent);
+      z-index: 42;
+      pointer-events: none;
+      box-shadow: 0 0 18px rgba(0,229,255,0.9);
+    }
+
+    /* Thought bubble tail */
+    .thought-bubble {
+      position: relative;
+      background: linear-gradient(135deg, rgba(0,40,56,0.9), rgba(8,20,44,0.92));
+      border: 1.5px solid rgba(0,229,255,0.65);
+    }
+    .receipt-paper {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(6, 26, 36, 0.94) 0px,
+        rgba(6, 26, 36, 0.94) 22px,
+        rgba(0, 255, 166, 0.05) 23px
+      );
+      border: 1.5px dashed rgba(0,255,166,0.65);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #020c14; }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(#00ffa6, #00e5ff); border-radius: 999px; }
+
+    /* Autocomplete dropdown */
+    .ac-list {
+      max-height: 190px;
+      overflow-y: auto;
+      background: rgba(2, 14, 24, 0.98);
+      border: 1px solid rgba(0,229,255,0.55);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.75);
+    }
+    .ac-item:hover, .ac-item.active {
+      background: rgba(0,255,166,0.22);
+      color: #ffffff;
+    }
+
+    /* Floating toast */
+    @keyframes popFade {
+      0% { transform: translate(-50%, 10px) scale(0.85); opacity: 0; }
+      20% { transform: translate(-50%, 0) scale(1.05); opacity: 1; }
+      85% { transform: translate(-50%, -18px) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -32px) scale(0.95); opacity: 0; }
+    }
+    .toast-pop {
+      animation: popFade 1.5s ease forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen relative">
+  <!-- 3D Rotating Earth / Radar Map Background -->
+  <div id="three-bg"></div>
+  <!-- 4DX Flash / Speedlines / Particle Canvas -->
+  <div id="speedlines"></div>
+  <div id="flash-overlay"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="relative z-10 min-h-screen flex flex-col max-w-7xl mx-auto px-3 sm:px-6 py-4 gap-4">
+
+    <!-- Top Navigation / Status Header -->
+    <header class="neon-panel rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-fuchsia-500 p-[2px] shrink-0">
+          <div class="w-full h-full rounded-[10px] bg-slate-950 flex items-center justify-center text-2xl">
+            ✈️
+          </div>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-orbitron font-black text-base sm:text-xl tracking-wider rainbow-title truncate">
+            AIRPLANE MAP: DR. DOOM
+          </h1>
+          <p class="text-[11px] sm:text-xs text-cyan-200/80 tracking-wide truncate">
+            Doomsday Flight Challenge • 3D / VR / 4DX • Levels 1–100
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Feature Toggles -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-voice" onclick="toggleVoice()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/30 transition" title="Toggle AI Voices">
+          🗣️ AI Voice: ON
+        </button>
+        <button id="btn-music" onclick="toggleMusic()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-cyan-400/50 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/30 transition" title="Toggle Synth Music">
+          🎵 Music: OFF
+        </button>
+        <button id="btn-vr" onclick="toggleVR()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-purple-400/50 bg-purple-500/15 text-purple-200 hover:bg-purple-500/30 transition" title="Toggle 3D/VR Stereoscopic Tilt">
+          🥽 VR Mode: OFF
+        </button>
+        <button id="btn-4dx" onclick="toggle4DX()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-pink-400/50 bg-pink-500/15 text-pink-200 hover:bg-pink-500/30 transition" title="Toggle 4DX Shake & Flash">
+          💥 4DX: ON
+        </button>
+        <button onclick="openDirectoryModal()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold btn-neon text-white">
+          📚 130 Planes / 195 Countries
+        </button>
+        <button onclick="openHistoryModal()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/30 transition">
+          🏆 Highscores
+        </button>
+      </div>
+    </header>
+
+    <!-- START / LOBBY SCREEN -->
+    <main id="screen-lobby" class="flex-1 flex flex-col justify-center items-center py-4">
+      <div class="neon-card rounded-3xl p-5 sm:p-8 w-full max-w-3xl text-center relative overflow-hidden">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/20 border border-red-400/50 text-red-200 text-xs font-semibold mb-4">
+          <span>⚠️ ALERT:</span>
+          <span>Dr. Doom is invading Planet Earth! Board ALL passengers before the timer hits 0!</span>
+        </div>
+
+        <h2 class="font-orbitron font-black text-2xl sm:text-4xl rainbow-title mb-2">
+          DOOMSDAY FLIGHT CHALLENGE
+        </h2>
+        <p class="text-sm sm:text-base text-cyan-100/85 max-w-xl mx-auto mb-6">
+          Basahin ang <strong>Utak (Thought Bubble)</strong> at <strong>Resibo (Receipt)</strong> ng bawat pasahero! I-select o i-type ang tamang <span class="text-emerald-300 font-semibold">Airplane / Airline</span> at <span class="text-cyan-300 font-semibold">Destination Country</span>.
+          <br class="hidden sm:inline">
+          <span class="text-emerald-300 font-bold">+0.5s</span> kapag tama • <span class="text-rose-400 font-bold">-1.0s</span> kapag mali • <span class="text-purple-300 font-bold">Levels 1–100</span>!
+        </p>
+
+        <!-- Player Name & Difficulty -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left mb-6">
+          <div class="bg-slate-950/70 rounded-2xl p-4 border border-cyan-500/35">
+            <label for="player-name" class="block text-xs uppercase tracking-widest text-cyan-300 font-bold mb-2">
+              Pilot / Player Name
+            </label>
+            <input id="player-name" type="text" maxlength="24" placeholder="Enter your name (e.g. Capt. Juan)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-emerald-400/40 text-white placeholder-slate-400 focus:outline-none focus:border-cyan-300 text-sm font-semibold" />
+            <p class="text-[11px] text-slate-400 mt-1.5">Saved permanently with highscores & progress.</p>
+          </div>
+
+          <div class="bg-slate-950/70 rounded-2xl p-4 border border-emerald-500/35">
+            <span class="block text-xs uppercase tracking-widest text-emerald-300 font-bold mb-2">
+              Select Difficulty
+            </span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-diff="easy" onclick="selectDifficulty('easy')"
+                class="diff-btn px-2 py-2.5 rounded-xl text-xs font-bold border border-emerald-400 bg-emerald-500/30 text-white transition">
+                EASY<br><span class="text-[10px] font-normal text-emerald-200">5 Lives</span>
+              </button>
+              <button type="button" data-diff="medium" onclick="selectDifficulty('medium')"
+                class="diff-btn px-2 py-2.5 rounded-xl text-xs font-bold border border-cyan-400/40 bg-slate-900 text-cyan-200 transition">
+                MEDIUM<br><span class="text-[10px] font-normal text-cyan-200/80">4 Lives</span>
+              </button>
+              <button type="button" data-diff="hard" onclick="selectDifficulty('hard')"
+                class="diff-btn px-2 py-2.5 rounded-xl text-xs font-bold border border-rose-400/40 bg-slate-900 text-rose-200 transition">
+                HARD<br><span class="text-[10px] font-normal text-rose-200/80">3 Lives</span>
+              </button>
+            </div>
+            <p id="diff-desc" class="text-[11px] text-emerald-200/80 mt-2">
+              Generous timer, fewer passengers per wave, dropdown + typing allowed.
+            </p>
+          </div>
+        </div>
+
+        <!-- Primary Actions -->
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button onclick="startNewGame()" class="btn-neon font-orbitron font-bold text-sm sm:text-base px-8 py-3.5 rounded-2xl text-white tracking-wider">
+            🚀 START MISSION (LVL 1)
+          </button>
+          <button id="btn-continue" onclick="continueSavedGame()" class="hidden px-6 py-3.5 rounded-2xl font-orbitron font-bold text-sm border border-amber-400/70 bg-amber-500/20 text-amber-200 hover:bg-amber-500/35 transition">
+            ▶️ CONTINUE SAVED
+          </button>
+        </div>
+
+        <p id="save-banner" class="text-xs text-amber-300/90 mt-3 hidden"></p>
+
+        <!-- Stats Footer -->
+        <div class="grid grid-cols-3 gap-2 mt-6 pt-5 border-t border-cyan-500/20 text-center">
+          <div>
+            <div class="font-orbitron font-bold text-lg text-emerald-300">130</div>
+            <div class="text-[11px] text-slate-300">Aircraft & Airlines</div>
+          </div>
+          <div>
+            <div class="font-orbitron font-bold text-lg text-cyan-300">195</div>
+            <div class="text-[11px] text-slate-300">UN Countries</div>
+          </div>
+          <div>
+            <div class="font-orbitron font-bold text-lg text-fuchsia-300">100</div>
+            <div class="text-[11px] text-slate-300">Doomsday Levels</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ACTIVE GAME SCREEN -->
+    <main id="screen-game" class="hidden flex-1 flex flex-col gap-4">
+      <!-- HUD Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div class="neon-panel rounded-2xl p-3 flex flex-col items-center justify-center">
+          <span class="text-[10px] uppercase tracking-widest text-cyan-300">Level</span>
+          <span id="hud-level" class="font-orbitron font-black text-xl text-white">1 / 100</span>
+        </div>
+        <div class="neon-panel rounded-2xl p-3 flex flex-col items-center justify-center">
+          <span class="text-[10px] uppercase tracking-widest text-emerald-300">Timer</span>
+          <span id="hud-timer" class="font-orbitron font-black text-2xl text-emerald-300">45.0s</span>
+        </div>
+        <div class="neon-panel rounded-2xl p-3 flex flex-col items-center justify-center">
+          <span class="text-[10px] uppercase tracking-widest text-rose-300">Lives</span>
+          <span id="hud-lives" class="text-lg tracking-widest">❤️❤️❤️❤️❤️</span>
+        </div>
+        <div class="neon-panel rounded-2xl p-3 flex flex-col items-center justify-center">
+          <span class="text-[10px] uppercase tracking-widest text-amber-300">Score</span>
+          <span id="hud-score" class="font-orbitron font-black text-xl text-amber-300">0</span>
+        </div>
+        <div class="neon-panel rounded-2xl p-3 col-span-2 sm:col-span-1 flex flex-col items-center justify-center">
+          <span class="text-[10px] uppercase tracking-widest text-fuchsia-300">Remaining</span>
+          <span id="hud-remaining" class="font-orbitron font-black text-xl text-fuchsia-300">0 left</span>
+        </div>
+      </div>
+
+      <!-- Main Gameplay Split: Passenger Utak & Resibo vs Boarding Control -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- Left: Active Passenger (Thought Bubble + Receipt) -->
+        <section class="lg:col-span-7 neon-card rounded-3xl p-4 sm:p-6 flex flex-col gap-4 relative">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div id="pax-avatar" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400/30 to-emerald-400/30 border border-cyan-300/60 flex items-center justify-center text-2xl">
+                🧳
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="pax-name" class="font-orbitron font-bold text-base sm:text-lg text-white">Passenger #1</span>
+                  <span id="pax-gate" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/25 border border-cyan-400/50 text-cyan-200">GATE A1</span>
+                </div>
+                <p id="pax-origin" class="text-xs text-slate-300">Departing: Manila Terminal • Priority Boarding</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] uppercase tracking-widest text-emerald-300 font-bold">Wave Progress</div>
+              <div id="wave-dots" class="flex items-center justify-end gap-1 mt-1 flex-wrap"></div>
+            </div>
+          </div>
+
+          <!-- Thought Bubble (UTAK) -->
+          <div class="thought-bubble rounded-2xl p-4 shadow-lg">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="text-lg">🧠</span>
+              <span class="font-orbitron text-xs font-bold tracking-widest text-cyan-300 uppercase">UTAK / Thought Bubble</span>
+            </div>
+            <p id="pax-thought" class="text-sm sm:text-base text-white font-medium leading-relaxed">
+              "Gusto kong sumakay sa <span class="text-emerald-300 font-bold">...</span> papunta sa <span class="text-cyan-300 font-bold">...</span>!"
+            </p>
+          </div>
+
+          <!-- Boarding Receipt (RESIBO) -->
+          <div class="receipt-paper rounded-2xl p-4 font-mono text-xs sm:text-sm">
+            <div class="flex items-center justify-between border-b border-dashed border-emerald-400/40 pb-2 mb-2.5">
+              <span class="font-bold text-emerald-300 tracking-wider">🧾 RESIBO / BOARDING RECEIPT</span>
+              <span id="receipt-code" class="text-cyan-300">TXN-0001</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="bg-slate-950/60 rounded-xl p-2.5 border border-emerald-400/25">
+                <div class="text-[10px] uppercase text-slate-400">Aircraft / Airline</div>
+                <div id="receipt-plane" class="font-bold text-emerald-300 text-sm sm:text-base mt-0.5">—</div>
+                <div id="receipt-type" class="text-[11px] text-emerald-200/75 mt-0.5">—</div>
+              </div>
+              <div class="bg-slate-950/60 rounded-xl p-2.5 border border-cyan-400/25">
+                <div class="text-[10px] uppercase text-slate-400">Target Country / Region</div>
+                <div id="receipt-country" class="font-bold text-cyan-300 text-sm sm:text-base mt-0.5">—</div>
+                <div class="text-[11px] text-cyan-200/75 mt-0.5">Verify exact match!</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dr. Doom Live Taunt Bar -->
+          <div class="rounded-xl bg-gradient-to-r from-red-950/70 via-slate-950/80 to-emerald-950/70 border border-red-500/35 px-3.5 py-2 flex items-center gap-2.5">
+            <span class="text-xl shrink-0">🤖</span>
+            <p id="doom-status" class="text-xs sm:text-sm text-rose-200 italic truncate">
+              Dr. Doom: "Your clock is ticking, pilot. One wrong flight and Earth is mine!"
+            </p>
+          </div>
+        </section>
+
+        <!-- Right: Boarding Terminal (Type / Autocomplete Search) -->
+        <section class="lg:col-span-5 neon-panel rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
+          <div>
+            <h3 class="font-orbitron font-bold text-base sm:text-lg text-emerald-300 flex items-center gap-2">
+              <span>🛫</span> Boarding Control Console
+            </h3>
+            <p class="text-xs text-slate-300 mt-1">
+              Type or pick from suggestions for BOTH the Airplane/Airline and Destination Country.
+            </p>
+          </div>
+
+          <!-- Aircraft Input + Autocomplete -->
+          <div class="relative">
+            <label for="input-plane" class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1.5">
+              1. Airplane / Airline Name
+            </label>
+            <input id="input-plane" type="text" autocomplete="off"
+              placeholder="Type aircraft name (e.g. Airbus A350, Cebu Pacific)"
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-950/90 border border-emerald-400/50 text-white placeholder-slate-400 focus:outline-none focus:border-cyan-300 text-sm font-semibold" />
+            <div id="ac-plane" class="ac-list hidden absolute left-0 right-0 mt-1 rounded-xl z-30"></div>
+          </div>
+
+          <!-- Country Input + Autocomplete -->
+          <div class="relative">
+            <label for="input-country" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1.5">
+              2. Destination Country / Region
+            </label>
+            <input id="input-country" type="text" autocomplete="off"
+              placeholder="Type country (e.g. Philippines, Japan, France)"
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-950/90 border border-cyan-400/50 text-white placeholder-slate-400 focus:outline-none focus:border-emerald-300 text-sm font-semibold" />
+            <div id="ac-country" class="ac-list hidden absolute left-0 right-0 mt-1 rounded-xl z-30"></div>
+          </div>
+
+          <!-- Submit Button -->
+          <button id="btn-board" onclick="submitBoarding()"
+            class="btn-neon font-orbitron font-black text-sm sm:text-base py-3.5 rounded-2xl text-white tracking-wider w-full">
+            ✅ BOARD PASSENGER (+0.5s)
+          </button>
+
+          <!-- Feedback Badge -->
+          <div id="feedback-box" class="hidden rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-center border"></div>
+
+          <!-- Secondary Controls -->
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-cyan-500/20">
+            <button onclick="saveProgress(true)" class="px-2 py-2 rounded-xl text-xs font-semibold border border-emerald-400/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/25 transition">
+              💾 Save
+            </button>
+            <button onclick="speakCurrentPassenger()" class="px-2 py-2 rounded-xl text-xs font-semibold border border-cyan-400/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/25 transition">
+              🔊 Repeat AI
+            </button>
+            <button onclick="returnToLobby()" class="px-2 py-2 rounded-xl text-xs font-semibold border border-rose-400/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/25 transition">
+              ↩️ Lobby
+            </button>
+          </div>
+          <p id="hard-mode-hint" class="hidden text-[11px] text-rose-300/90 text-center">
+            ⚠️ HARD MODE: Typing directly required (dropdown hints disabled).
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <!-- GAME OVER / VICTORY OVERLAY -->
+    <div id="screen-gameover" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="neon-card rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center border-2">
+        <div id="go-icon" class="text-6xl mb-3">💀</div>
+        <h2 id="go-title" class="font-orbitron font-black text-2xl sm:text-3xl text-rose-400 mb-2">
+          GAME OVER
+        </h2>
+        <p id="go-subtitle" class="text-sm sm:text-base text-rose-100/90 mb-5">
+          Dr. Doom Conquered Planet Earth!
+        </p>
+        <div class="grid grid-cols-3 gap-2 bg-slate-950/75 rounded-2xl p-4 border border-cyan-500/30 mb-6">
+          <div>
+            <div class="text-[10px] uppercase text-slate-400">Score</div>
+            <div id="go-score" class="font-orbitron font-bold text-lg text-amber-300">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase text-slate-400">Level</div>
+            <div id="go-level" class="font-orbitron font-bold text-lg text-cyan-300">1</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase text-slate-400">Difficulty</div>
+            <div id="go-diff" class="font-orbitron font-bold text-lg text-emerald-300 uppercase">EASY</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="startNewGame()" class="btn-neon font-orbitron font-bold px-6 py-3 rounded-xl text-white text-sm">
+            🔄 Play Again
+          </button>
+          <button onclick="openHistoryModal()" class="px-5 py-3 rounded-xl font-bold text-sm border border-amber-400/60 bg-amber-500/20 text-amber-200">
+            🏆 Highscores
+          </button>
+          <button onclick="closeGameOverToLobby()" class="px-5 py-3 rounded-xl font-bold text-sm border border-slate-500/60 bg-slate-800/60 text-slate-200">
+            🏠 Lobby
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIRECTORY MODAL (130 Aircraft + 195 Countries) -->
+    <div id="modal-directory" onclick="if(event.target===this) closeDirectoryModal()" class="hidden fixed inset-0 z-50 bg-slate-950/82 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+      <div class="neon-panel rounded-3xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden border border-cyan-400/60">
+        <div class="p-4 border-b border-cyan-500/30 flex items-center justify-between gap-3">
+          <div>
+            <h3 class="font-orbitron font-bold text-base sm:text-lg text-emerald-300">Global Aviation Directory</h3>
+            <p class="text-xs text-slate-300">All 130 Airlines/Aircraft & 195 UN Countries (Click outside to close)</p>
+          </div>
+          <button onclick="closeDirectoryModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 border border-rose-400/50 text-rose-200">✕ Close</button>
+        </div>
+        <div class="p-3 sm:p-4 flex flex-wrap items-center gap-2 border-b border-cyan-500/20">
+          <button id="tab-planes" onclick="switchDirTab('planes')" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/30 border border-emerald-400 text-white">
+            ✈️ 130 Aircraft & Airlines
+          </button>
+          <button id="tab-countries" onclick="switchDirTab('countries')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-cyan-400/40 text-cyan-200">
+            🌍 195 UN Countries
+          </button>
+          <input id="dir-search" oninput="renderDirectory()" type="text" placeholder="Search aircraft, type, or country..."
+            class="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-slate-950 border border-cyan-400/40 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-300" />
+        </div>
+        <div id="dir-content" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- HIGHSCORE HISTORY MODAL -->
+    <div id="modal-history" onclick="if(event.target===this) closeHistoryModal()" class="hidden fixed inset-0 z-50 bg-slate-950/82 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+      <div class="neon-panel rounded-3xl w-full max-w-4xl max-h-[86vh] flex flex-col overflow-hidden border border-amber-400/60">
+        <div class="p-4 border-b border-amber-500/30 flex items-center justify-between gap-3">
+          <div>
+            <h3 class="font-orbitron font-bold text-base sm:text-lg text-amber-300">🏆 Highscore History & Vault</h3>
+            <p class="text-xs text-slate-300">Permanently saved in your browser (Click outside to close)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="clearHistory()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 border border-slate-500/50 text-slate-200 hover:bg-rose-900/50">🗑 Clear</button>
+            <button onclick="closeHistoryModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 border border-rose-400/50 text-rose-200">✕ Close</button>
+          </div>
+        </div>
+        <div class="p-4 overflow-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr class="border-b border-cyan-500/30 text-cyan-300 uppercase text-[11px] tracking-wider">
+                <th class="py-2 pr-3">#</th>
+                <th class="py-2 pr-3">Pilot</th>
+                <th class="py-2 pr-3">Score</th>
+                <th class="py-2 pr-3">Level</th>
+                <th class="py-2 pr-3">Diff</th>
+                <th class="py-2 pr-3">Status</th>
+                <th class="py-2">Date / Time</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+          <p id="history-empty" class="hidden text-center text-slate-400 py-8 text-sm">
+            No missions recorded yet. Start flying to enter the Vault!
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Toast Container -->
+    <div id="toast-container" class="fixed top-20 left-1/2 z-50 pointer-events-none"></div>
+  </div>
+
+  <script>
+    /* ============================================================
+       1. COMPLETE EMBEDDED DATA: 130 AIRLINES/AIRCRAFT + 195 COUNTRIES
+       ============================================================ */
+    const AIRCRAFT_DATA = [
+      { name: "Cathay Pacific", type: "jet / commercial airliner", country: "Hong Kong" },
+      { name: "HK Express", type: "jet / budget airliner", country: "Hong Kong" },
+      { name: "Cebu Pacific", type: "jet / budget airliner", country: "Philippines" },
+      { name: "Philippine Airlines", type: "jet / commercial airliner", country: "Philippines" },
+      { name: "Emirates", type: "jet / commercial airliner", country: "United Arab Emirates" },
+      { name: "Qatar Airways", type: "jet / commercial airliner", country: "Qatar" },
+      { name: "Singapore Airlines", type: "jet / commercial airliner", country: "Singapore" },
+      { name: "ANA (All Nippon Airways)", type: "jet / commercial airliner", country: "Japan" },
+      { name: "Japan Airlines", type: "jet / commercial airliner", country: "Japan" },
+      { name: "Delta Air Lines", type: "jet / commercial airliner", country: "United States" },
+      { name: "United Airlines", type: "jet / commercial airliner", country: "United States" },
+      { name: "American Airlines", type: "jet / commercial airliner", country: "United States" },
+      { name: "Southwest Airlines", type: "jet / budget airliner", country: "United States" },
+      { name: "Alaska Airlines", type: "jet / commercial airliner", country: "United States" },
+      { name: "JetBlue", type: "jet / commercial airliner", country: "United States" },
+      { name: "Air Canada", type: "jet / commercial airliner", country: "Canada" },
+      { name: "WestJet", type: "jet / commercial airliner", country: "Canada" },
+      { name: "Lufthansa", type: "jet / commercial airliner", country: "Germany" },
+      { name: "British Airways", type: "jet / commercial airliner", country: "United Kingdom" },
+      { name: "Air France", type: "jet / commercial airliner", country: "France" },
+      { name: "KLM", type: "jet / commercial airliner", country: "Netherlands" },
+      { name: "Virgin Atlantic", type: "jet / commercial airliner", country: "United Kingdom" },
+      { name: "Ryanair", type: "jet / budget airliner", country: "Ireland" },
+      { name: "Turkish Airlines", type: "jet / commercial airliner", country: "Turkey" },
+      { name: "Qantas", type: "jet / commercial airliner", country: "Australia" },
+      { name: "Air New Zealand", type: "jet / commercial airliner", country: "New Zealand" },
+      { name: "China Southern Airlines", type: "jet / commercial airliner", country: "China" },
+      { name: "China Eastern Airlines", type: "jet / commercial airliner", country: "China" },
+      { name: "Air China", type: "jet / commercial airliner", country: "China" },
+      { name: "IndiGo", type: "jet / budget airliner", country: "India" },
+      { name: "Malaysia Airlines", type: "jet / commercial airliner", country: "Malaysia" },
+      { name: "Garuda Indonesia", type: "jet / commercial airliner", country: "Indonesia" },
+      { name: "EVA Air", type: "jet / commercial airliner", country: "Taiwan" },
+      { name: "Korean Air", type: "jet / commercial airliner", country: "South Korea" },
+      { name: "LATAM Airlines", type: "jet / commercial airliner", country: "Chile" },
+      { name: "Ethiopian Airlines", type: "jet / commercial airliner", country: "Ethiopia" },
+      { name: "Saudia", type: "jet / commercial airliner", country: "Saudi Arabia" },
+      { name: "Etihad Airways", type: "jet / commercial airliner", country: "United Arab Emirates" },
+      { name: "Finnair", type: "jet / commercial airliner", country: "Finland" },
+      { name: "SAS Scandinavian Airlines", type: "jet / commercial airliner", country: "Sweden" },
+      { name: "LOT Polish Airlines", type: "jet / commercial airliner", country: "Poland" },
+      { name: "Iberia", type: "jet / commercial airliner", country: "Spain" },
+      { name: "TAP Air Portugal", type: "jet / commercial airliner", country: "Portugal" },
+      { name: "Airbus A220", type: "jet / airliner", country: "Canada" },
+      { name: "Airbus A300", type: "jet / airliner", country: "France" },
+      { name: "Airbus A310", type: "jet / airliner", country: "France" },
+      { name: "Airbus A318", type: "jet / airliner", country: "France" },
+      { name: "Airbus A319", type: "jet / airliner", country: "France" },
+      { name: "Airbus A320", type: "jet / airliner", country: "France" },
+      { name: "Airbus A321", type: "jet / airliner", country: "France" },
+      { name: "Airbus A330", type: "jet / widebody airliner", country: "France" },
+      { name: "Airbus A330neo", type: "jet / widebody airliner", country: "France" },
+      { name: "Airbus A340", type: "jet / widebody airliner", country: "France" },
+      { name: "Airbus A350", type: "jet / widebody airliner", country: "France" },
+      { name: "Airbus A380", type: "jet / superjumbo airliner", country: "France" },
+      { name: "Boeing 247", type: "propeller airplane", country: "United States" },
+      { name: "Boeing 307 Stratoliner", type: "propeller airplane", country: "United States" },
+      { name: "Boeing 314 Clipper", type: "flying boat / airplane", country: "United States" },
+      { name: "Boeing 377 Stratocruiser", type: "propeller airplane", country: "United States" },
+      { name: "Boeing 707", type: "jet / airliner", country: "United States" },
+      { name: "Boeing 717", type: "jet / airliner", country: "United States" },
+      { name: "Boeing 720", type: "jet / airliner", country: "United States" },
+      { name: "Boeing 727", type: "jet / airliner", country: "United States" },
+      { name: "Boeing 737", type: "jet / airliner", country: "United States" },
+      { name: "Boeing 737 MAX", type: "jet / airliner", country: "United States" },
+      { name: "Boeing 747", type: "jet / jumbo airliner", country: "United States" },
+      { name: "Boeing 757", type: "jet / airliner", country: "United States" },
+      { name: "Boeing 767", type: "jet / widebody airliner", country: "United States" },
+      { name: "Boeing 777", type: "jet / widebody airliner", country: "United States" },
+      { name: "Boeing 777X", type: "jet / widebody airliner", country: "United States" },
+      { name: "Boeing 787 Dreamliner", type: "jet / widebody airliner", country: "United States" },
+      { name: "Bombardier CRJ100 / CRJ200 / CRJ440", type: "jet / regional airliner", country: "Canada" },
+      { name: "Bombardier CRJ700 / CRJ705 / CRJ900 / CRJ1000", type: "jet / regional airliner", country: "Canada" },
+      { name: "Bombardier Dash 8", type: "turboprop / airplane", country: "Canada" },
+      { name: "British Aerospace 146 / Avro RJ", type: "jet / regional airliner", country: "United Kingdom" },
+      { name: "Embraer E-Jet", type: "jet / regional airliner", country: "Brazil" },
+      { name: "Embraer E-Jet E2", type: "jet / regional airliner", country: "Brazil" },
+      { name: "Embraer ERJ", type: "jet / regional airliner", country: "Brazil" },
+      { name: "ATR 72", type: "turboprop / airplane", country: "France" },
+      { name: "Antonov An-12", type: "turboprop / cargo airplane", country: "Ukraine" },
+      { name: "Antonov An-124 Ruslan", type: "cargo airplane", country: "Ukraine" },
+      { name: "Antonov An-148", type: "jet / regional airliner", country: "Ukraine" },
+      { name: "Antonov An-158", type: "jet / regional airliner", country: "Ukraine" },
+      { name: "Ilyushin Il-76", type: "cargo airplane", country: "Russia" },
+      { name: "Aérospatiale-BAC Concorde", type: "supersonic jet / airliner", country: "France" },
+      { name: "de Havilland DH 106 Comet", type: "jet / airliner", country: "United Kingdom" },
+      { name: "AC-47", type: "gunship / airplane", country: "United States" },
+      { name: "AC-130", type: "gunship / airplane", country: "United States" },
+      { name: "AC-130J Ghostrider", type: "gunship / airplane", country: "United States" },
+      { name: "A-10 Thunderbolt II", type: "attack airplane", country: "United States" },
+      { name: "B-1B Lancer", type: "bomber", country: "United States" },
+      { name: "B-2 Spirit", type: "stealth bomber", country: "United States" },
+      { name: "B-17 Flying Fortress", type: "bomber", country: "United States" },
+      { name: "B-21 Raider", type: "stealth bomber", country: "United States" },
+      { name: "B-52 Stratofortress", type: "bomber", country: "United States" },
+      { name: "Boeing C-17", type: "cargo airplane", country: "United States" },
+      { name: "Boeing P-8", type: "maritime patrol airplane", country: "United States" },
+      { name: "C-130 Hercules", type: "cargo / turboprop airplane", country: "United States" },
+      { name: "Dassault Rafale", type: "fighter jet", country: "France" },
+      { name: "Eurofighter Typhoon", type: "fighter jet", country: "Germany" },
+      { name: "F-14 Tomcat", type: "fighter jet", country: "United States" },
+      { name: "F-15 Eagle", type: "fighter jet", country: "United States" },
+      { name: "F-15E Strike Eagle", type: "fighter jet", country: "United States" },
+      { name: "F-16 Fighting Falcon", type: "fighter jet", country: "United States" },
+      { name: "F/A-18 Hornet", type: "fighter jet", country: "United States" },
+      { name: "F-22 Raptor", type: "stealth fighter jet", country: "United States" },
+      { name: "F-35 Lightning II", type: "stealth fighter jet", country: "United States" },
+      { name: "J-20", type: "stealth fighter jet", country: "China" },
+      { name: "MiG-29", type: "fighter jet", country: "Russia" },
+      { name: "Su-27", type: "fighter jet", country: "Russia" },
+      { name: "Su-35", type: "fighter jet", country: "Russia" },
+      { name: "P-38 Lightning", type: "fighter airplane", country: "United States" },
+      { name: "Panavia Tornado", type: "fighter jet", country: "United Kingdom" },
+      { name: "Ilyushin Il-2", type: "attack airplane", country: "Russia" },
+      { name: "Handley Page O/400", type: "bomber", country: "United Kingdom" },
+      { name: "UH-60 Black Hawk", type: "helicopter", country: "United States" },
+      { name: "AH-64 Apache", type: "attack helicopter", country: "United States" },
+      { name: "CH-47 Chinook", type: "cargo helicopter", country: "United States" },
+      { name: "Bell 206", type: "helicopter", country: "United States" },
+      { name: "Robinson R44", type: "light helicopter", country: "United States" },
+      { name: "Airbus H145", type: "helicopter", country: "Germany" },
+      { name: "Mi-17", type: "helicopter", country: "Russia" },
+      { name: "CV-22 Osprey", type: "tiltrotor", country: "United States" },
+      { name: "Gulfstream G650", type: "private jet", country: "United States" },
+      { name: "Bombardier Global 7500", type: "private jet", country: "Canada" },
+      { name: "Cessna Citation Longitude", type: "private jet", country: "United States" },
+      { name: "Cessna 408 SkyCourier", type: "turboprop / airplane", country: "United States" },
+      { name: "Cessna 172 Skyhawk", type: "propeller airplane", country: "United States" },
+      { name: "Piper PA-28 Cherokee", type: "propeller airplane", country: "United States" },
+      { name: "Cirrus SR22", type: "propeller airplane", country: "United States" }
+    ];
+
+    const UN_COUNTRIES = [
+      "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria",
+      "Azerbaijan","Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan",
+      "Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi","Cabo Verde","Cambodia",
+      "Cameroon","Canada","Central African Republic","Chad","Chile","China","Colombia","Comoros","Congo","Costa Rica",
+      "Côte d'Ivoire","Croatia","Cuba","Cyprus","Czechia","Democratic Republic of the Congo","Denmark","Djibouti","Dominica","Dominican Republic",
+      "Ecuador","Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia","Eswatini","Ethiopia","Fiji","Finland",
+      "France","Gabon","Gambia","Georgia","Germany","Ghana","Greece","Grenada","Guatemala","Guinea",
+      "Guinea-Bissau","Guyana","Haiti","Honduras","Hungary","Iceland","India","Indonesia","Iran","Iraq",
+      "Ireland","Israel","Italy","Jamaica","Japan","Jordan","Kazakhstan","Kenya","Kiribati","Kuwait",
+      "Kyrgyzstan","Laos","Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania","Luxembourg",
+      "Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania","Mauritius","Mexico",
+      "Micronesia","Monaco","Mongolia","Montenegro","Morocco","Mozambique","Myanmar","Namibia","Nauru","Nepal",
+      "Netherlands","New Zealand","Nicaragua","Niger","Nigeria","North Korea","North Macedonia","Norway","Oman","Pakistan",
+      "Palau","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland","Portugal","Qatar","Romania",
+      "Russia","Rwanda","Saint Kitts and Nevis","Saint Lucia","Saint Vincent and the Grenadines","Samoa","San Marino","Sao Tome and Principe","Saudi Arabia","Senegal",
+      "Serbia","Seychelles","Sierra Leone","Singapore","Slovakia","Slovenia","Solomon Islands","Somalia","South Africa","South Korea",
+      "South Sudan","Spain","Sri Lanka","Sudan","Suriname","Sweden","Switzerland","Syria","Tajikistan","Tanzania",
+      "Thailand","Timor-Leste","Togo","Tonga","Trinidad and Tobago","Tunisia","Turkey","Turkmenistan","Tuvalu","Uganda",
+      "Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan","Vanuatu","Venezuela","Vietnam","Yemen",
+      "Zambia","Zimbabwe","Holy See","State of Palestine"
+    ];
+
+    // All selectable destinations (195 UN + Hong Kong & Taiwan from aircraft mappings)
+    const ALL_DESTINATIONS = Array.from(new Set([...UN_COUNTRIES, "Hong Kong", "Taiwan"])).sort();
+
+    const PASSENGER_NAMES = [
+      "Kenji Sato", "Maria Santos", "Mei-Ling Chen", "Ji-Hoon Park", "Arjun Mehta",
+      "Siti Rahma", "Juan Dela Cruz", "Aiko Tanaka", "Hao Wang", "Priya Nair",
+      "Min-Jae Kim", "Linh Nguyen", "Carlo Mendoza", "Wei Jie Tan", "Riya Sharma",
+      "Nadia Putri", "Yuki Takahashi", "Paolo Reyes", "Ananya Rao", "David Lim"
+    ];
+    const AVATARS = ["🧳","👨‍✈️","👩‍💼","🧑‍🚀","👨‍💻","👩‍🎨","🧑‍⚕️","🕵️","👨‍🔬","👩‍🏫"];
+    const DOOM_TAUNTS = [
+      "Foolish pilot! Planet Earth will soon bow to Dr. Doom!",
+      "Wrong gate! My Doombots are advancing!",
+      "Tick-tock! Your feeble aviation skills amuse me!",
+      "Another mistake! Soon I will rule the skies!",
+      "Pathetic! Even a rookie cadet boards faster than you!"
+    ];
+
+    /* ============================================================
+       2. STATE & LOCALSTORAGE KEYS
+       ============================================================ */
+    const SAVE_KEY = "doom_flight_save_v1";
+    const HISTORY_KEY = "doom_flight_history_v1";
+
+    const DIFF_CONFIG = {
+      easy: { label: "EASY", lives: 5, baseTime: 48, basePax: 3, maxPax: 6, desc: "Generous timer, fewer passengers per wave, dropdown + typing allowed." },
+      medium: { label: "MEDIUM", lives: 4, baseTime: 36, basePax: 4, maxPax: 8, desc: "Balanced timer & waves, autocomplete enabled, faster pressure." },
+      hard: { label: "HARD", lives: 3, baseTime: 26, basePax: 5, maxPax: 10, desc: "Fast timer, 3 lives only, direct typing required (no dropdown hints)." }
+    };
+
+    let state = {
+      screen: "lobby",
+      playerName: "Capt. Pilot",
+      difficulty: "easy",
+      level: 1,
+      score: 0,
+      lives: 5,
+      timer: 48.0,
+      wave: [],
+      currentIndex: 0,
+      timerId: null,
+      voiceOn: true,
+      musicOn: false,
+      vrOn: false,
+      fxOn: true,
+      dirTab: "planes",
+      voiceCycleIdx: 0
+    };
+
+    /* ============================================================
+       3. WEB AUDIO API (PROCEDURAL SFX + SYNTH MUSIC)
+       ============================================================ */
+    let audioCtx = null;
+    let musicInterval = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playSFX(type) {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      if (type === "correct") {
+        // Boarding chime + rising jet whoosh
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + i * 0.055);
+          gain.gain.setValueAtTime(0.001, now + i * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.055 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.28);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.3);
+        });
+      } else if (type === "wrong") {
+        // Error buzzer + Doom low rumble
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.42);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.46);
+      } else if (type === "levelup") {
+        [440, 554.37, 659.25, 880].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.09);
+          gain.gain.setValueAtTime(0.16, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.4);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.42);
+        });
+      } else if (type === "gameover") {
+        // Thunderous Doom chord
+        [98, 73.42, 55].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = idx === 0 ? "sawtooth" : "square";
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 1.4);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 1.55);
+        });
+      } else if (type === "tick") {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.07);
+      }
+    }
+
+    function toggleMusic() {
+      ensureAudio();
+      state.musicOn = !state.musicOn;
+      document.getElementById("btn-music").textContent = state.musicOn ? "🎵 Music: ON" : "🎵 Music: OFF";
+      if (state.musicOn) {
+        const notes = [110, 130.81, 146.83, 164.81, 146.83, 130.81, 98, 123.47];
+        let step = 0;
+        musicInterval = setInterval(() => {
+          if (!state.musicOn || !audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(notes[step % notes.length], now);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.34);
+          step++;
+        }, 360);
+      } else {
+        clearInterval(musicInterval);
+      }
+    }
+
+    /* ============================================================
+       4. AI VOICES (MIXED ASIAN ACCENTS + DR. DOOM)
+       ============================================================ */
+    const ASIAN_LOCALES = ["en-PH", "en-SG", "en-IN", "en-HK", "ja-JP", "ko-KR", "zh-CN"];
+
+    function speakAI(text, isDoom = false) {
+      if (!state.voiceOn || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        if (isDoom) {
+          utter.pitch = 0.35;
+          utter.rate = 0.78;
+          utter.volume = 1;
+          const deep = voices.find(v => /en-GB|en-US/i.test(v.lang) && /male|daniel|david|george/i.test(v.name));
+          if (deep) utter.voice = deep;
+        } else {
+          const targetLang = ASIAN_LOCALES[state.voiceCycleIdx % ASIAN_LOCALES.length];
+          state.voiceCycleIdx++;
+          const match = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(targetLang.toLowerCase().slice(0, 5)))
+            || voices.find(v => v.lang && v.lang.toLowerCase().startsWith(targetLang.slice(0, 2)));
+          if (match) utter.voice = match;
+          utter.pitch = 0.95 + (state.voiceCycleIdx % 3) * 0.14;
+          utter.rate = 1.0 + (state.voiceCycleIdx % 2) * 0.12;
+          utter.volume = 0.95;
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (e) { /* Ignore speech errors offline */ }
+    }
+
+    function toggleVoice() {
+      state.voiceOn = !state.voiceOn;
+      document.getElementById("btn-voice").textContent = state.voiceOn ? "🗣️ AI Voice: ON" : "🗣️ AI Voice: OFF";
+      if (!state.voiceOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+
+    function toggleVR() {
+      state.vrOn = !state.vrOn;
+      document.body.classList.toggle("vr-active", state.vrOn);
+      document.getElementById("btn-vr").textContent = state.vrOn ? "🥽 VR Mode: ON" : "🥽 VR Mode: OFF";
+      showToast(state.vrOn ? "VR Stereoscopic Tilt Enabled" : "VR Mode Disabled", "text-purple-300");
+    }
+
+    function toggle4DX() {
+      state.fxOn = !state.fxOn;
+      document.getElementById("btn-4dx").textContent = state.fxOn ? "💥 4DX: ON" : "💥 4DX: OFF";
+    }
+
+    /* ============================================================
+       5. 4DX EFFECTS + CURSOR SPARKLER TRAIL
+       ============================================================ */
+    const fxCanvas = document.getElementById("fx-canvas");
+    const fxCtx = fxCanvas.getContext("2d");
+    let particles = [];
+
+    function resizeFxCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeFxCanvas);
+    resizeFxCanvas();
+
+    window.addEventListener("pointermove", (e) => {
+      if (!state.fxOn) return;
+      for (let i = 0; i < 2; i++) {
+        particles.push({
+          x: e.clientX,
+          y: e.clientY,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: (Math.random() - 0.5) * 2.2,
+          life: 1,
+          size: Math.random() * 3.2 + 1.2,
+          color: Math.random() > 0.5 ? "#00ffa6" : "#00e5ff"
+        });
+      }
+    });
+
+    function spawnExplosion(colorA, colorB, count = 42) {
+      if (!state.fxOn) return;
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2 + Math.random() * 10;
+        particles.push({
+          x: cx, y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          size: Math.random() * 5 + 2,
+          color: i % 2 === 0 ? colorA : colorB
+        });
+      }
+    }
+
+    function trigger4DX(type) {
+      if (!state.fxOn) return;
+      const shell = document.getElementById("app-shell");
+      const flash = document.getElementById("flash-overlay");
+      const lines = document.getElementById("speedlines");
+      if (type === "correct") {
+        flash.className = "flash-green";
+        lines.className = "speedlines-on";
+        spawnExplosion("#00ffa6", "#00e5ff", 32);
+        setTimeout(() => { flash.className = ""; lines.className = ""; }, 280);
+      } else {
+        flash.className = "flash-red";
+        shell.classList.remove("shake-4dx");
+        void shell.offsetWidth;
+        shell.classList.add("shake-4dx");
+        spawnExplosion("#ff1e42", "#ffaa00", 48);
+        setTimeout(() => { flash.className = ""; }, 340);
+      }
+    }
+
+    function animateFx() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.03;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        fxCtx.globalAlpha = Math.max(0, p.life);
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+      fxCtx.globalAlpha = 1;
+      requestAnimationFrame(animateFx);
+    }
+
+    /* ============================================================
+       6. THREE.JS 3D ROTATING EARTH & FLIGHT PATHS
+       ============================================================ */
+    let threeScene, threeCamera, threeRenderer, globeGroup, arcLines = [];
+    let pointerNorm = { x: 0, y: 0 };
+
+    window.addEventListener("pointermove", (e) => {
+      pointerNorm.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNorm.y = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+
+    function initThreeGlobe() {
+      const container = document.getElementById("three-bg");
+      if (!window.THREE || !container) return;
+
+      threeScene = new THREE.Scene();
+      threeCamera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+      threeCamera.position.z = 5.6;
+
+      threeRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      threeRenderer.setSize(window.innerWidth, window.innerHeight);
+      threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.appendChild(threeRenderer.domElement);
+
+      globeGroup = new THREE.Group();
+      threeScene.add(globeGroup);
+
+      // Wireframe neon Earth sphere
+      const geo = new THREE.SphereGeometry(2.05, 32, 24);
+      const wire = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true, transparent: true, opacity: 0.18 })
+      );
+      globeGroup.add(wire);
+
+      // Inner dark ocean core
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(1.98, 28, 20),
+        new THREE.MeshBasicMaterial({ color: 0x02131f, transparent: true, opacity: 0.65 })
+      );
+      globeGroup.add(core);
+
+      // Orbital ring
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.65, 0.018, 12, 100),
+        new THREE.MeshBasicMaterial({ color: 0x00ffa6, transparent: true, opacity: 0.45 })
+      );
+      ring.rotation.x = Math.PI / 2.35;
+      globeGroup.add(ring);
+
+      // Animated glowing flight arcs
+      const arcColors = [0x00ffa6, 0x00e5ff, 0xa855f7, 0xff2a85];
+      for (let i = 0; i < 8; i++) {
+        const pts = [];
+        const a1 = Math.random() * Math.PI * 2;
+        const a2 = a1 + 0.9 + Math.random() * 1.4;
+        const lat = (Math.random() - 0.5) * 1.4;
+        for (let t = 0; t <= 24; t++) {
+          const u = t / 24;
+          const lon = a1 + (a2 - a1) * u;
+          const r = 2.08 + Math.sin(u * Math.PI) * 0.62;
+          pts.push(new THREE.Vector3(r * Math.cos(lon) * Math.cos(lat), r * Math.sin(lat + Math.sin(u * Math.PI) * 0.35), r * Math.sin(lon) * Math.cos(lat)));
+        }
+        const curveGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(curveGeo, new THREE.LineBasicMaterial({ color: arcColors[i % arcColors.length], transparent: true, opacity: 0.72 }));
+        globeGroup.add(line);
+        arcLines.push(line);
+      }
+
+      // Starfield
+      const starPts = [];
+      for (let i = 0; i < 420; i++) {
+        starPts.push((Math.random() - 0.5) * 28, (Math.random() - 0.5) * 20, -4 - Math.random() * 14);
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPts, 3));
+      threeScene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x00ffa6, size: 0.055, transparent: true, opacity: 0.65 })));
+
+      window.addEventListener("resize", () => {
+        threeCamera.aspect = window.innerWidth / window.innerHeight;
+        threeCamera.updateProjectionMatrix();
+        threeRenderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animateThree();
+    }
+
+    function animateThree() {
+      requestAnimationFrame(animateThree);
+      if (!globeGroup || !threeRenderer) return;
+      globeGroup.rotation.y += state.screen === "game" ? 0.0042 : 0.0022;
+      const tiltTargetX = state.vrOn ? pointerNorm.y * 0.55 : pointerNorm.y * 0.22;
+      const tiltTargetZ = state.vrOn ? -pointerNorm.x * 0.32 : -pointerNorm.x * 0.1;
+      globeGroup.rotation.x += (tiltTargetX - globeGroup.rotation.x) * 0.06;
+      globeGroup.rotation.z += (tiltTargetZ - globeGroup.rotation.z) * 0.06;
+      threeRenderer.render(threeScene, threeCamera);
+    }
+
+    /* ============================================================
+       7. GAMEPLAY LOGIC (LEVELS 1–100)
+       ============================================================ */
+    function selectDifficulty(diff) {
+      state.difficulty = diff;
+      const cfg = DIFF_CONFIG[diff];
+      document.getElementById("diff-desc").textContent = cfg.desc;
+      document.querySelectorAll(".diff-btn").forEach(btn => {
+        const active = btn.dataset.diff === diff;
+        btn.className = "diff-btn px-2 py-2.5 rounded-xl text-xs font-bold border transition " + (
+          active
+            ? diff === "easy" ? "border-emerald-400 bg-emerald-500/35 text-white"
+              : diff === "medium" ? "border-cyan-400 bg-cyan-500/35 text-white"
+              : "border-rose-400 bg-rose-500/35 text-white"
+            : "border-slate-600/50 bg-slate-900 text-slate-300"
+        );
+      });
+    }
+
+    function generateWave(level) {
+      const cfg = DIFF_CONFIG[state.difficulty];
+      const count = Math.min(cfg.maxPax, cfg.basePax + Math.floor((level - 1) / 8));
+      const pool = [...AIRCRAFT_DATA].sort(() => Math.random() - 0.5);
+      const wave = [];
+      for (let i = 0; i < count; i++) {
+        const aircraft = pool[i % pool.length];
+        wave.push({
+          id: `TXN-${level}${String(i + 1).padStart(2, "0")}-${Math.floor(100 + Math.random() * 899)}`,
+          name: PASSENGER_NAMES[Math.floor(Math.random() * PASSENGER_NAMES.length)],
+          avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
+          gate: `${String.fromCharCode(65 + (i % 6))}${Math.floor(1 + Math.random() * 12)}`,
+          aircraft: aircraft.name,
+          type: aircraft.type,
+          country: aircraft.country,
+          done: false
+        });
+      }
+      return wave;
+    }
+
+    function startNewGame() {
+      ensureAudio();
+      const inputName = document.getElementById("player-name").value.trim();
+      state.playerName = inputName || "Capt. Pilot";
+      state.level = 1;
+      state.score = 0;
+      state.lives = DIFF_CONFIG[state.difficulty].lives;
+      state.wave = generateWave(1);
+      state.currentIndex = 0;
+      state.timer = DIFF_CONFIG[state.difficulty].baseTime;
+
+      enterGameScreen();
+      saveProgress(false);
+      speakCurrentPassenger();
+    }
+
+    function continueSavedGame() {
+      ensureAudio();
+      try {
+        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        if (!saved) return;
+        state.playerName = saved.playerName || "Capt. Pilot";
+        state.difficulty = saved.difficulty || "easy";
+        state.level = saved.level || 1;
+        state.score = saved.score || 0;
+        state.lives = saved.lives || DIFF_CONFIG[state.difficulty].lives;
+        state.wave = Array.isArray(saved.wave) && saved.wave.length ? saved.wave : generateWave(state.level);
+        state.currentIndex = Math.min(saved.currentIndex || 0, state.wave.length - 1);
+        state.timer = Math.max(10, Number(saved.timer) || DIFF_CONFIG[state.difficulty].baseTime);
+        selectDifficulty(state.difficulty);
+        document.getElementById("player-name").value = state.playerName;
+        enterGameScreen();
+        showToast(`Resumed Level ${state.level}!`, "text-amber-300");
+      } catch (e) {
+        startNewGame();
+      }
+    }
+
+    function enterGameScreen() {
+      state.screen = "game";
+      document.getElementById("screen-lobby").classList.add("hidden");
+      document.getElementById("screen-gameover").classList.add("hidden");
+      document.getElementById("screen-game").classList.remove("hidden");
+      document.getElementById("hard-mode-hint").classList.toggle("hidden", state.difficulty !== "hard");
+      renderGameUI();
+      startTimerLoop();
+      setTimeout(() => document.getElementById("input-plane").focus(), 120);
+    }
+
+    function startTimerLoop() {
+      clearInterval(state.timerId);
+      let lastWhole = Math.ceil(state.timer);
+      state.timerId = setInterval(() => {
+        if (state.screen !== "game") return;
+        state.timer = Math.max(0, state.timer - 0.1);
+        const timerEl = document.getElementById("hud-timer");
+        timerEl.textContent = `${state.timer.toFixed(1)}s`;
+        if (state.timer <= 8) {
+          timerEl.className = "font-orbitron font-black text-2xl text-rose-400 animate-pulse";
+          if (Math.ceil(state.timer) < lastWhole) {
+            lastWhole = Math.ceil(state.timer);
+            playSFX("tick");
+          }
+        } else {
+          timerEl.className = "font-orbitron font-black text-2xl text-emerald-300";
+          lastWhole = Math.ceil(state.timer);
+        }
+
+        if (state.timer <= 0) {
+          handleTimeOut();
+        }
+      }, 100);
+    }
+
+    function handleTimeOut() {
+      state.lives--;
+      trigger4DX("wrong");
+      playSFX("wrong");
+      if (state.lives <= 0) {
+        endGame(false);
+        return;
+      }
+      const taunt = "Timer expired! Leftover passengers captured! One life lost!";
+      document.getElementById("doom-status").textContent = `Dr. Doom: "${taunt}"`;
+      speakAI(taunt, true);
+      showToast("⏰ TIME UP! -1 Life", "text-rose-400");
+      state.timer = Math.max(18, DIFF_CONFIG[state.difficulty].baseTime - Math.floor(state.level / 5) * 2);
+      renderGameUI();
+      saveProgress(false);
+    }
+
+    function renderGameUI() {
+      const pax = state.wave[state.currentIndex];
+      document.getElementById("hud-level").textContent = `${state.level} / 100`;
+      document.getElementById("hud-timer").textContent = `${state.timer.toFixed(1)}s`;
+      document.getElementById("hud-lives").textContent = "❤️".repeat(Math.max(0, state.lives)) || "💀";
+      document.getElementById("hud-score").textContent = state.score.toLocaleString();
+      const left = state.wave.filter(p => !p.done).length;
+      document.getElementById("hud-remaining").textContent = `${left} left`;
+
+      const dots = document.getElementById("wave-dots");
+      dots.innerHTML = state.wave.map((p, idx) =>
+        `<span class="w-3 h-3 rounded-full inline-block ${p.done ? 'bg-emerald-400' : idx === state.currentIndex ? 'bg-cyan-300 ring-2 ring-white' : 'bg-slate-600'}"></span>`
+      ).join("");
+
+      if (!pax) return;
+      document.getElementById("pax-avatar").textContent = pax.avatar;
+      document.getElementById("pax-name").textContent = `${pax.name} (#${state.currentIndex + 1})`;
+      document.getElementById("pax-gate").textContent = `GATE ${pax.gate}`;
+      document.getElementById("pax-thought").innerHTML =
+        `"Gusto kong sumakay sa <span class='text-emerald-300 font-bold underline decoration-dotted'>${pax.aircraft}</span> papunta sa <span class='text-cyan-300 font-bold underline decoration-dotted'>${pax.country}</span>!"`;
+      document.getElementById("receipt-code").textContent = pax.id;
+      document.getElementById("receipt-plane").textContent = pax.aircraft;
+      document.getElementById("receipt-type").textContent = pax.type;
+      document.getElementById("receipt-country").textContent = pax.country;
+    }
+
+    function speakCurrentPassenger() {
+      const pax = state.wave[state.currentIndex];
+      if (!pax) return;
+      speakAI(`Gate ${pax.gate}. Passenger ${pax.name} wants ${pax.aircraft} going to ${pax.country}.`, false);
+    }
+
+    function normalizeText(str) {
+      return String(str || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function submitBoarding() {
+      if (state.screen !== "game") return;
+      ensureAudio();
+      const pax = state.wave[state.currentIndex];
+      if (!pax) return;
+
+      const planeVal = normalizeText(document.getElementById("input-plane").value);
+      const countryVal = normalizeText(document.getElementById("input-country").value);
+
+      const okPlane = planeVal === normalizeText(pax.aircraft);
+      const okCountry = countryVal === normalizeText(pax.country);
+      const fb = document.getElementById("feedback-box");
+
+      if (okPlane && okCountry) {
+        // EXACT CORRECT RULES: +0.5s added to timer
+        pax.done = true;
+        state.timer += 0.5;
+        state.score += 150 + state.level * 15;
+        trigger4DX("correct");
+        playSFX("correct");
+        showToast("✅ BOARDED! +0.5s Bonus!", "text-emerald-300");
+
+        fb.className = "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-center border border-emerald-400/60 bg-emerald-500/20 text-emerald-200";
+        fb.textContent = `Boarded ${pax.name} on ${pax.aircraft} → ${pax.country}! (+0.5s)`;
+        fb.classList.remove("hidden");
+
+        document.getElementById("input-plane").value = "";
+        document.getElementById("input-country").value = "";
+        hideAutocompletes();
+
+        const nextIdx = state.wave.findIndex(p => !p.done);
+        if (nextIdx === -1) {
+          // Level cleared
+          if (state.level >= 100) {
+            endGame(true);
+            return;
+          }
+          state.level++;
+          state.score += 500;
+          state.wave = generateWave(state.level);
+          state.currentIndex = 0;
+          state.timer += Math.max(8, 18 - Math.floor(state.level / 10));
+          playSFX("levelup");
+          showToast(`🎉 LEVEL ${state.level}! New Wave Incoming!`, "text-cyan-300");
+          speakAI(`Level ${state.level}! Prepare for the next flight wave.`, false);
+        } else {
+          state.currentIndex = nextIdx;
+          speakCurrentPassenger();
+        }
+        renderGameUI();
+        saveProgress(false);
+        document.getElementById("input-plane").focus();
+      } else {
+        // EXACT WRONG RULES: -1.0s deducted + life lost
+        state.timer = Math.max(0, state.timer - 1.0);
+        state.lives--;
+        trigger4DX("wrong");
+        playSFX("wrong");
+        const taunt = DOOM_TAUNTS[Math.floor(Math.random() * DOOM_TAUNTS.length)];
+        document.getElementById("doom-status").textContent = `Dr. Doom: "${taunt}"`;
+        speakAI(taunt, true);
+        showToast("❌ WRONG! -1.0s & -1 Life!", "text-rose-400");
+
+        fb.className = "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-center border border-rose-400/60 bg-rose-500/20 text-rose-200";
+        fb.textContent = `Wrong ${!okPlane && !okCountry ? "aircraft & country" : !okPlane ? "aircraft" : "country"}! Check the Resibo! (-1.0s)`;
+        fb.classList.remove("hidden");
+
+        if (state.lives <= 0) {
+          endGame(false);
+          return;
+        }
+        renderGameUI();
+        saveProgress(false);
+      }
+    }
+
+    function endGame(victory) {
+      clearInterval(state.timerId);
+      state.screen = "gameover";
+      localStorage.removeItem(SAVE_KEY);
+      updateContinueButton();
+
+      const statusText = victory ? "VICTORY (Earth Saved!)" : "Conquered by Dr. Doom";
+      recordHistory(statusText);
+
+      document.getElementById("go-icon").textContent = victory ? "🏆" : "💀";
+      document.getElementById("go-title").textContent = victory ? "MISSION COMPLETE!" : "GAME OVER";
+      document.getElementById("go-title").className = victory
+        ? "font-orbitron font-black text-2xl sm:text-3xl text-emerald-300 mb-2"
+        : "font-orbitron font-black text-2xl sm:text-3xl text-rose-400 mb-2";
+      document.getElementById("go-subtitle").textContent = victory
+        ? "You cleared all 100 levels and defeated Dr. Doom!"
+        : "Dr. Doom Conquered Planet Earth!";
+      document.getElementById("go-score").textContent = state.score.toLocaleString();
+      document.getElementById("go-level").textContent = state.level;
+      document.getElementById("go-diff").textContent = state.difficulty.toUpperCase();
+      document.getElementById("screen-gameover").classList.remove("hidden");
+
+      playSFX(victory ? "levelup" : "gameover");
+      if (!victory) {
+        trigger4DX("wrong");
+        speakAI("You failed! Planet Earth is now mine!", true);
+      } else {
+        trigger4DX("correct");
+        speakAI("Congratulations pilot! You defeated Doctor Doom and saved Planet Earth!", false);
+      }
+    }
+
+    function returnToLobby() {
+      saveProgress(false);
+      clearInterval(state.timerId);
+      state.screen = "lobby";
+      document.getElementById("screen-game").classList.add("hidden");
+      document.getElementById("screen-lobby").classList.remove("hidden");
+      updateContinueButton();
+    }
+
+    function closeGameOverToLobby() {
+      document.getElementById("screen-gameover").classList.add("hidden");
+      document.getElementById("screen-game").classList.add("hidden");
+      document.getElementById("screen-lobby").classList.remove("hidden");
+      state.screen = "lobby";
+      updateContinueButton();
+    }
+
+    /* ============================================================
+       8. AUTOCOMPLETE (AIRCRAFT & COUNTRIES)
+       ============================================================ */
+    function setupAutocomplete(inputId, listId, getItems) {
+      const input = document.getElementById(inputId);
+      const list = document.getElementById(listId);
+
+      function show() {
+        if (state.difficulty === "hard") { list.classList.add("hidden"); return; }
+        const q = normalizeText(input.value);
+        const matches = getItems().filter(item => !q || normalizeText(item).includes(q)).slice(0, 12);
+        if (!matches.length) { list.classList.add("hidden"); return; }
+        list.innerHTML = matches.map(m =>
+          `<div class="ac-item px-3 py-2 text-xs sm:text-sm cursor-pointer border-b border-cyan-500/10 text-slate-100">${m}</div>`
+        ).join("");
+        list.querySelectorAll(".ac-item").forEach(el => {
+          el.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            input.value = el.textContent;
+            list.classList.add("hidden");
+          });
+        });
+        list.classList.remove("hidden");
+      }
+
+      input.addEventListener("focus", show);
+      input.addEventListener("input", show);
+      input.addEventListener("blur", () => setTimeout(() => list.classList.add("hidden"), 150));
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitBoarding();
+        }
+      });
+    }
+
+    function hideAutocompletes() {
+      document.getElementById("ac-plane").classList.add("hidden");
+      document.getElementById("ac-country").classList.add("hidden");
+    }
+
+    setupAutocomplete("input-plane", "ac-plane", () => AIRCRAFT_DATA.map(a => a.name));
+    setupAutocomplete("input-country", "ac-country", () => ALL_DESTINATIONS);
+
+    /* ============================================================
+       9. SAVE / CONTINUE / HIGHSCORE VAULT
+       ============================================================ */
+    function saveProgress(notify) {
+      const payload = {
+        playerName: state.playerName,
+        difficulty: state.difficulty,
+        level: state.level,
+        score: state.score,
+        lives: state.lives,
+        timer: state.timer,
+        wave: state.wave,
+        currentIndex: state.currentIndex,
+        savedAt: new Date().toLocaleString()
+      };
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+        if (notify) showToast("💾 Progress Saved Locally!", "text-emerald-300");
+      } catch (e) {}
+    }
+
+    function updateContinueButton() {
+      const btn = document.getElementById("btn-continue");
+      const banner = document.getElementById("save-banner");
+      try {
+        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        if (saved && saved.level) {
+          btn.classList.remove("hidden");
+          banner.classList.remove("hidden");
+          banner.textContent = `Saved Mission: ${saved.playerName} • Level ${saved.level} • Score ${saved.score} (${saved.difficulty.toUpperCase()})`;
+        } else {
+          btn.classList.add("hidden");
+          banner.classList.add("hidden");
+        }
+      } catch (e) {
+        btn.classList.add("hidden");
+      }
+    }
+
+    function recordHistory(status) {
+      try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        list.push({
+          name: state.playerName,
+          score: state.score,
+          level: state.level,
+          diff: state.difficulty.toUpperCase(),
+          status,
+          date: new Date().toLocaleString()
+        });
+        list.sort((a, b) => b.score - a.score);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 50)));
+      } catch (e) {}
+    }
+
+    function openHistoryModal() {
+      const tbody = document.getElementById("history-tbody");
+      const empty = document.getElementById("history-empty");
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (e) {}
+      if (!list.length) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+      } else {
+        empty.classList.add("hidden");
+        tbody.innerHTML = list.map((r, i) => `
+          <tr class="border-b border-cyan-500/15 hover:bg-cyan-500/10">
+            <td class="py-2 pr-3 font-orbitron text-amber-300">${i + 1}</td>
+            <td class="py-2 pr-3 font-semibold text-white">${r.name}</td>
+            <td class="py-2 pr-3 font-orbitron text-emerald-300">${Number(r.score).toLocaleString()}</td>
+            <td class="py-2 pr-3 text-cyan-200">${r.level}</td>
+            <td class="py-2 pr-3 text-purple-200">${r.diff}</td>
+            <td class="py-2 pr-3 ${r.status.includes('VICTORY') ? 'text-emerald-300' : 'text-rose-300'}">${r.status}</td>
+            <td class="py-2 text-slate-400">${r.date}</td>
+          </tr>
+        `).join("");
+      }
+      document.getElementById("modal-history").classList.remove("hidden");
+    }
+    function closeHistoryModal() { document.getElementById("modal-history").classList.add("hidden"); }
+    function clearHistory() {
+      localStorage.removeItem(HISTORY_KEY);
+      openHistoryModal();
+    }
+
+    /* ============================================================
+       10. DIRECTORY MODAL (130 AIRCRAFT & 195 COUNTRIES)
+       ============================================================ */
+    function openDirectoryModal() {
+      document.getElementById("modal-directory").classList.remove("hidden");
+      renderDirectory();
+    }
+    function closeDirectoryModal() { document.getElementById("modal-directory").classList.add("hidden"); }
+
+    function switchDirTab(tab) {
+      state.dirTab = tab;
+      document.getElementById("tab-planes").className = tab === "planes"
+        ? "px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/30 border border-emerald-400 text-white"
+        : "px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-emerald-400/40 text-emerald-200";
+      document.getElementById("tab-countries").className = tab === "countries"
+        ? "px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500/30 border border-cyan-400 text-white"
+        : "px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-cyan-400/40 text-cyan-200";
+      renderDirectory();
+    }
+
+    function renderDirectory() {
+      const q = normalizeText(document.getElementById("dir-search").value);
+      const wrap = document.getElementById("dir-content");
+      if (state.dirTab === "planes") {
+        const items = AIRCRAFT_DATA.filter(a =>
+          !q || normalizeText(a.name).includes(q) || normalizeText(a.type).includes(q) || normalizeText(a.country).includes(q)
+        );
+        wrap.innerHTML = items.map(a => `
+          <div class="rounded-xl bg-slate-950/75 border border-emerald-500/30 p-3">
+            <div class="font-bold text-sm text-emerald-300">${a.name}</div>
+            <div class="text-[11px] text-slate-300 mt-0.5">${a.type}</div>
+            <div class="text-xs text-cyan-300 mt-1">→ ${a.country}</div>
+          </div>
+        `).join("") || `<p class="text-slate-400 text-sm col-span-full text-center py-6">No matching aircraft.</p>`;
+      } else {
+        const items = UN_COUNTRIES.filter(c => !q || normalizeText(c).includes(q));
+        wrap.innerHTML = items.map((c, idx) => `
+          <div class="rounded-xl bg-slate-950/75 border border-cyan-500/30 px-3 py-2.5 flex items-center gap-2">
+            <span class="text-[11px] font-orbitron text-emerald-300/80 w-7">${idx + 1}.</span>
+            <span class="text-xs sm:text-sm text-white font-medium">${c}</span>
+          </div>
+        `).join("") || `<p class="text-slate-400 text-sm col-span-full text-center py-6">No matching country.</p>`;
+      }
+    }
+
+    /* ============================================================
+       11. TOAST HELPER & BOOTSTRAP
+       ============================================================ */
+    function showToast(msg, colorClass = "text-emerald-300") {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = `toast-pop px-4 py-2 rounded-full bg-slate-950/90 border border-cyan-400/60 shadow-xl font-orbitron font-bold text-xs sm:text-sm ${colorClass}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 1550);
+    }
+
+    window.onload = function () {
+      initThreeGlobe();
+      animateFx();
+      updateContinueButton();
+    };
+  </script>
+</body>
+</html>
